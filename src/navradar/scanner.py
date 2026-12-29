@@ -14,7 +14,7 @@ from navradar.config import NavRadarConfig
 from navradar.discovery import discover_repos
 from navradar.git_inspector import ensure_git_available, inspect_git
 from navradar.health import check_health
-from navradar.models import RepoInfo, ScanSummary, replace_undecodable
+from navradar.models import RepoInfo, RepoState, ScanSummary, replace_undecodable
 from navradar.paths import get_cache_db_path
 from navradar.storage import analyze_storage
 
@@ -125,13 +125,14 @@ def _inspect_repo(path: Path, config: NavRadarConfig) -> tuple[RepoInfo, int]:
 
 
 def _summarize(roots: list[Path], repos: list[RepoInfo], started: float) -> ScanSummary:
-    average = sum(repo.health.score for repo in repos) / len(repos) if repos else 0.0
+    checked = [repo for repo in repos if repo.git.state is not RepoState.BARE]
+    average = sum(repo.health.score for repo in checked) / len(checked) if checked else 0.0
     return ScanSummary(
         roots=[Path(os.path.realpath(root.expanduser())) for root in roots],
         repos=repos,
         total_repos=len(repos),
         dirty_repos=sum(repo.git.is_dirty for repo in repos),
-        unhealthy_repos=sum(repo.health.score < 100 for repo in repos),
+        unhealthy_repos=sum(repo.health.score < 100 for repo in checked),
         total_bytes=sum(repo.disk.total_bytes for repo in repos),
         average_health=round(average, 1),
         duration_ms=round((time.perf_counter() - started) * 1000),

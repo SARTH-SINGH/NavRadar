@@ -35,7 +35,7 @@ from navradar.exporters import (
     status_label,
 )
 from navradar.git_inspector import GitNotFoundError, ensure_git_available
-from navradar.models import RepoInfo, ScanSummary
+from navradar.models import RepoInfo, RepoState, ScanSummary
 from navradar.paths import get_cache_db_path, get_config_file
 from navradar.scanner import scan_workspace
 
@@ -319,6 +319,11 @@ def _build_table(repos: list[RepoInfo]) -> Table:
         status = status_label(repo)
         score = repo.health.score
         git = repo.git
+        health = (
+            Text("-", style=MUTED)
+            if git.state is RepoState.BARE
+            else Text(f"{score}%", style=GREEN if score == 100 else YELLOW if score >= 50 else RED)
+        )
         # Text, unlike str, is not parsed for markup such as "[red]".
         table.add_row(
             Text(printable(repo.name)),
@@ -329,7 +334,7 @@ def _build_table(repos: list[RepoInfo]) -> Table:
             else Text("·", style=MUTED),
             Text(format_size(repo.disk.total_bytes)),
             Text(format_age(git.last_commit_at)),
-            Text(f"{score}%", style=GREEN if score == 100 else YELLOW if score >= 50 else RED),
+            health,
         )
     return table
 

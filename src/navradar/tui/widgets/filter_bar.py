@@ -11,7 +11,7 @@ from textual.widgets import Input, Static
 
 from navradar.cli import ACCENT, MUTED
 from navradar.exporters import branch_label
-from navradar.models import RepoInfo
+from navradar.models import RepoInfo, RepoState
 
 
 class FilterMode(StrEnum):
@@ -78,7 +78,7 @@ class FilterBar(Horizontal):
             case FilterMode.DIRTY:
                 return repo.git.is_dirty
             case FilterMode.UNHEALTHY:
-                return repo.health.score < 100
+                return repo.git.state is not RepoState.BARE and repo.health.score < 100
             case FilterMode.HEAVY:
                 return repo.disk.total_bytes > self._heavy_threshold_mb * 1024 * 1024
 

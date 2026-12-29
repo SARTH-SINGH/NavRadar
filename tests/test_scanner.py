@@ -205,6 +205,52 @@ def test_empty_bare_and_damaged_repos(git_repo_factory: GitRepoFactory, tmp_path
         assert bool(repo.git.error_message) == (repo.git.state is RepoState.ERROR)
 
 
+def test_bare_repos_excluded_from_health_figures(
+    git_repo_factory: GitRepoFactory, tmp_path: Path
+) -> None:
+    git_repo_factory("ws/healthy", files=HEALTHY)
+    git_repo_factory("ws/hub/.bare", bare=True, commit=False)
+    (tmp_path / "ws" / "hub" / ".git").write_text("gitdir: ./.bare\n")
+
+    summary = scan_workspace([tmp_path / "ws"], NavRadarConfig())
+    assert summary.total_repos == 2
+    assert summary.unhealthy_repos == 0
+    assert summary.average_health == 100.0
+
+    markdown = export_markdown(summary)
+    assert "| hub | - | BARE | 0/0 |" in markdown
+    assert "| - |" in markdown
+
+    from navradar.cli import _build_table
+    from navradar.tui.widgets.filter_bar import FilterBar, FilterMode
+
+    bar = FilterBar(heavy_threshold_mb=500)
+    bar.mode = FilterMode.UNHEALTHY
+    assert bar.apply(summary.repos) == []
+
+    from rich.console import Console
+
+    console = Console(width=140, force_terminal=False)
+    with console.capture() as capture:
+        console.print(_build_table(summary.repos))
+    table_text = capture.get()
+    hub_line = next(line for line in table_text.splitlines() if "hub" in line)
+    assert "BARE" in hub_line
+    assert hub_line.rstrip().endswith("-")
+
+
+def test_only_bare_repos_health_is_zero(
+    git_repo_factory: GitRepoFactory, tmp_path: Path
+) -> None:
+    git_repo_factory("ws/hub/.bare", bare=True, commit=False)
+    (tmp_path / "ws" / "hub" / ".git").write_text("gitdir: ./.bare\n")
+
+    summary = scan_workspace([tmp_path / "ws"], NavRadarConfig())
+    assert summary.total_repos == 1
+    assert summary.unhealthy_repos == 0
+    assert summary.average_health == 0.0
+
+
 def test_repo_deleted_during_the_scan(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     gone = root / "gone"
     monkeypatch.setattr(scanner, "discover_repos", lambda *args, **kwargs: [root / "clean", gone])

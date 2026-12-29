@@ -133,7 +133,7 @@ def _repo_row(repo: RepoInfo) -> list[str]:
         format_size(repo.disk.total_bytes),
         format_size(repo.disk.artifact_total_bytes),
         _format_time(repo.git.last_commit_at) if repo.git.last_commit_at else "never",
-        f"{repo.health.score}%",
+        "-" if repo.git.state is RepoState.BARE else f"{repo.health.score}%",
         ", ".join(repo.health.missing_items) or "-",
         _escape(str(repo.path)),
     ]
